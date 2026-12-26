@@ -1,5 +1,9 @@
 # Система прогнозирования риска выгорания сотрудников
 
+[Interactive study](https://danlikendy.github.io/burnoutscan_project/) · An aggregate sensitivity exercise for a workplace analytics prototype. No individual profiles are shown.
+
+This example cannot establish an employee’s health or performance. Do not use the prototype for personnel decisions. Use synthetic inputs only.
+
 Прогнозирование риска выгорания сотрудников на основе метрик электронной почты и корпоративной переписки
 
 [Ссылка на текст статьи](https://esj.today/PDF/04FAVN325.pdf)
@@ -75,10 +79,10 @@ cd apps
 streamlit run bulk_prediction_app.py
 ```
 
-## Приватность
+## Ограничения и приватность
 
-- Все вычисления производятся локально
-- Нет передачи данных в сеть
+- Запускайте API и Streamlit в изолированной локальной среде
+- Не загружайте рабочую переписку или идентификаторы сотрудников
 - Возможность удалить все результаты и модели
 
 ## Автор
