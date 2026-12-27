@@ -1,21 +1,27 @@
+import os
+from functools import lru_cache
 
-from fastapi import FastAPI
-from pydantic import BaseModel
-from typing import List
 import joblib
 import numpy as np
-import os
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
 
-# Определяем путь к модели относительно текущего файла
+app = FastAPI()
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-model_path = os.path.join(BASE_DIR, "models", "rf_balanced_model.pkl")
 
-# Загружаем модель
+@lru_cache(maxsize=1)
+def get_model():
+    path = os.getenv("BURNOUTSCAN_MODEL")
+    if not path:
+        raise HTTPException(503, "No trusted model configured")
+    try:
+        model = joblib.load(path)
+    except (OSError, ValueError, ImportError, EOFError) as exc:
+        raise HTTPException(503, "Model unavailable") from exc
+    if set(model.classes_) != {0, 1}:
+        raise HTTPException(503, "Expected binary labels 0 and 1")
+    return model
 
-model = joblib.load(model_path)
-
-# Список признаков
 
 FEATURES = [
     "avg_sent", "median_sent", "max_sent", "std_sent",
@@ -23,46 +29,35 @@ FEATURES = [
     "avg_msgs_per_day", "unique_recipients"
 ]
 
-# Входные данные
-
 class InputFeatures(BaseModel):
-    avg_sent: float
-    median_sent: float
-    max_sent: float
-    std_sent: float
-    active_days_x: int
-    night_ratio: float
-    weekend_ratio: float
-    avg_msgs_per_day: float
-    unique_recipients: int
+    avg_sent: float = Field(ge=0, allow_inf_nan=False)
+    median_sent: float = Field(ge=0, allow_inf_nan=False)
+    max_sent: float = Field(ge=0, allow_inf_nan=False)
+    std_sent: float = Field(ge=0, allow_inf_nan=False)
+    active_days_x: int = Field(ge=0)
+    night_ratio: float = Field(ge=0, le=1, allow_inf_nan=False)
+    weekend_ratio: float = Field(ge=0, le=1, allow_inf_nan=False)
+    avg_msgs_per_day: float = Field(ge=0, allow_inf_nan=False)
+    unique_recipients: int = Field(ge=0)
 
-# Инициализация приложения
 
-app = FastAPI()
+def score(rows):
+    model = get_model()
+    features = np.array([[getattr(row, key) for key in FEATURES] for row in rows])
+    positive = list(model.classes_).index(1)
+    return [
+        {"prediction": "риск" if p > 0.5 else "норма", "probability": round(float(p), 3)}
+        for p in model.predict_proba(features)[:, positive]
+    ]
 
-# Одиночный прогноз
 
 @app.post("/predict")
 def predict_risk(data: InputFeatures):
-    X = np.array([[getattr(data, feat) for feat in FEATURES]])
-    prob = model.predict_proba(X)[0][1]
-    label = "риск" if prob > 0.5 else "норма"
-    return {
-        "prediction": label,
-        "probability": round(float(prob), 3)
-    }
+    return score([data])[0]
 
-# Массовый прогноз
 
 @app.post("/bulk_predict")
-def bulk_predict(data: List[InputFeatures]):
-    X = np.array([[getattr(row, feat) for feat in FEATURES] for row in data])
-    probs = model.predict_proba(X)[:, 1]
-    results = []
-    for prob in probs:
-        label = "риск" if prob > 0.5 else "норма"
-        results.append({
-            "prediction": label,
-            "probability": round(float(prob), 3)
-        })
-    return results
+def bulk_predict(data: list[InputFeatures]):
+    if not 1 <= len(data) <= 1000:
+        raise HTTPException(422, "Expected 1 to 1000 records")
+    return score(data)

@@ -64,6 +64,7 @@ pip install -r requirements.txt
 ### 1. FastAPI (backend)
 ```bash
 cd api
+export BURNOUTSCAN_MODEL="/absolute/path/to/trusted-model.pkl"
 uvicorn main:app --reload
 ```
 
@@ -88,3 +89,15 @@ streamlit run bulk_prediction_app.py
 ## Автор
 
 Цыганцов Артём Сергеевич — [danlikendy](https://github.com/danlikendy)
+
+## Inference contract
+
+Use Python 3.10+ and Pydantic 2. Set `BURNOUTSCAN_MODEL` to a trusted, locally trained
+joblib artifact with binary labels 0 and 1. Loading pickle files can execute
+code. The API starts without weights and returns HTTP 503 until configured.
+Restart the server after changing weights. Invalid features return HTTP 422.
+Scores use a 0–1 scale. Bulk requests accept 1–1000 rows.
+These scores are for research only.
+
+Install pytest and httpx alongside the application dependencies and run
+`python -m pytest tests/test_api.py` from the repository root. Tests use a stub.
