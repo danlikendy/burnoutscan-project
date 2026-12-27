@@ -1,6 +1,6 @@
 # Система прогнозирования риска выгорания сотрудников
 
-[Interactive study](https://danlikendy.github.io/burnoutscan_project/) · An aggregate sensitivity exercise for a workplace analytics prototype. No individual profiles are shown.
+[Interactive study](https://danlikendy.github.io/burnoutscan-project/) · An aggregate sensitivity exercise for a workplace analytics prototype. No individual profiles are shown.
 
 This example cannot establish an employee’s health or performance. Do not use the prototype for personnel decisions. Use synthetic inputs only.
 
@@ -54,8 +54,8 @@ BurnoutScan/
 ## Установка
 
 ```bash
-git clone https://github.com/danlikendy/burnoutscan_project.git
-cd burnoutscan_project
+git clone https://github.com/danlikendy/burnoutscan-project.git
+cd burnoutscan-project
 pip install -r requirements.txt
 ```
 
