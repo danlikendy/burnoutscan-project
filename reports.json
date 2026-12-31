@@ -1,0 +1,20 @@
+{
+  "revision": "ccf56d7aa74dbc1bdb4b33b496fa3704526c6bb8",
+  "reports": [
+    {
+      "model": "Weighted forest",
+      "cell": 58,
+      "report": "precision    recall  f1-score   support\n\n       negative       0.68      0.75      0.71        20\n        positive       0.17      0.12      0.14         8\n\n    accuracy                           0.57        28"
+    },
+    {
+      "model": "Forest + SMOTE",
+      "cell": 67,
+      "report": "precision    recall  f1-score   support\n\n       negative       0.68      0.65      0.67        20\n        positive       0.22      0.25      0.24         8\n\n    accuracy                           0.54        28"
+    },
+    {
+      "model": "XGBoost + SMOTE",
+      "cell": 72,
+      "report": "precision    recall  f1-score   support\n\n       negative       0.56      0.45      0.50        20\n        positive       0.08      0.12      0.10         8\n\n    accuracy                           0.36        28"
+    }
+  ]
+}
