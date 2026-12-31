@@ -14,3 +14,9 @@ venv/
 # OS
 .DS_Store
 Thumbs.db
+*.joblib
+*.xlsx
+*.csv
+.env
+.pytest_cache/
+.ruff_cache/
