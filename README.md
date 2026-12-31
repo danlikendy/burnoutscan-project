@@ -1,103 +1,40 @@
-# Система прогнозирования риска выгорания сотрудников
+# BurnoutScan
 
-[Interactive study](https://danlikendy.github.io/burnoutscan-project/) · An aggregate sensitivity exercise for a workplace analytics prototype. No individual profiles are shown.
+[Email activity and survey scores](https://danlikendy.github.io/burnoutscan-project/) · [Reconstruction code](audit.py) · [Aggregate reports](reports.json)
 
-This example cannot establish an employee’s health or performance. Do not use the prototype for personnel decisions. Use synthetic inputs only.
+Can email activity identify records in the upper third of a burnout questionnaire? The best recall among three historical configurations was **2 out of 8**. That configuration also flagged **7 out of 20** negatives. This result gives no basis for ranking employees or making health or employment decisions.
 
-Прогнозирование риска выгорания сотрудников на основе метрик электронной почты и корпоративной переписки
+## Reproduce the historical comparison
 
-[Ссылка на текст статьи](https://esj.today/PDF/04FAVN325.pdf)
+Run `python3 audit.py` with Python 3.10 or later. The calculation uses the standard library and reads only aggregate data. No model file, spreadsheet or network connection is required.
 
-## Возможности
+| Configuration | True negatives | False positives | False negatives | True positives |
+| --- | ---: | ---: | ---: | ---: |
+| Weighted random forest | 15 | 5 | 7 | 1 |
+| Random forest with SMOTE | 13 | 7 | 6 | 2 |
+| XGBoost with SMOTE | 9 | 11 | 7 | 1 |
+| Always negative | 20 | 0 | 8 | 0 |
 
-- Оценка риска выгорания по поведенческим паттернам
-- Визуализация Топ 25 сотрудников с высоким риском
-- API для интеграции с внутренними системами
-- Использование ML-модели (RandomForest / XGBoost)
+The original notebook used a single stratified 70/30 split with seed 42 and nine email features. The three reports come from zero-based cells 58, 67 and 72 of `burnout_scan.ipynb` at revision `ccf56d7aa74dbc1bdb4b33b496fa3704526c6bb8`. The class labels in the extract are translated. The last row is a calculated baseline.
 
-## Стек технологий
+For 20 negatives and 8 positives there are 21 × 9 possible confusion matrices. The script tests both classes' precision, recall and F1 plus accuracy at the original two-decimal precision. It rejects missing or ambiguous solutions. Each saved report has exactly one match. These are reconstructed counts from the saved run. No model was retrained.
 
-- **Python 3.9+**
-- `FastAPI`, `Streamlit`, `pandas`, `xgboost`, `scikit-learn`, `matplotlib`
+## Limits and next experiment
 
-## Структура проекта
+- Survey scores were attached to demographic IDs by row order. Verify a shared key before fitting another model.
+- The original target used the full survey distribution before splitting. Verify item direction and missing answers, then fit any relative cutoff on training data alone.
+- The message window has no demonstrated prospective cutoff. A future prediction requires an earlier observation window and later outcome measurement.
+- The forest comparison changed class weights and resampling together. Test all four combinations on identical folds. Keep SMOTE inside each training fold.
+- The final notebook ranking reused training rows. It cannot serve as an out-of-sample result. The historical notebook includes file-writing cells and old application code. Do not run it as a setup script.
 
-```
-BurnoutScan/
-│
-├── apps/                   
-│   ├── streamlit_app.py           ← одиночный прогноз
-│   └── bulk_prediction_app.py     ← массовый прогноз
-│
-├── api/
-│   └── main.py             ← FastAPI backend
-│
-├── models/
-│   └── rf_balanced_model.pkl  ← обученная модель
-│
-├── data/
-│   ├── feats.csv               ← признаки по сотрудникам
-│   └── burnout_predictions.csv ← результат массового прогноза
-│
-├── requirements.txt
-├── README.md
-└── .bat
-```
+## Optional local integration tests
 
-## Описание
+Use a clean virtual environment and run `python -m pip install -r requirements.txt` followed by `python -m pytest -q`. The suite checks the published table and both API paths using synthetic fixtures.
 
-- `main.py`: сервер с эндпоинтами `/predict` и `/bulk_predict`
-- `streamlit_app.py`: UI для прогноза по одному сотруднику
-- `bulk_prediction_app.py`: массовый прогноз с графиком и выгрузкой
-- `feats.csv`: агрегированные поведенческие фичи
+Start the API with `python -m uvicorn api.main:app --host 127.0.0.1`. See [local request schemas](http://127.0.0.1:8000/docs). Without a model both endpoints return HTTP 503. Only set `BURNOUTSCAN_MODEL` to a trusted local joblib artifact from a compatible environment. Loading untrusted serialized objects can execute code.
 
-## Установка
+The API accepts the nine fields in `api/main.py`. Unexpected fields, including IDs, are rejected. The response now uses numeric class codes and unrounded class-1 scores. The strict cutoff is 0.5. The field named `probability` contains a model score with no established calibration. Bulk requests accept 1–1000 rows.
 
-```bash
-git clone https://github.com/danlikendy/burnoutscan-project.git
-cd burnoutscan-project
-pip install -r requirements.txt
-```
+Use `streamlit run apps/streamlit_app.py` or `streamlit run apps/bulk_prediction_app.py` locally to exercise the endpoints. These clients use fixed synthetic inputs. The old ID lookup, CSV upload and ranking views have been retired.
 
-## Запуск
-
-### 1. FastAPI (backend)
-```bash
-cd api
-export BURNOUTSCAN_MODEL="/absolute/path/to/trusted-model.pkl"
-uvicorn main:app --reload
-```
-
-### 2. Streamlit (одиночный прогноз)
-```bash
-cd apps
-streamlit run streamlit_app.py
-```
-
-### 3. Streamlit (массовый прогноз)
-```bash
-cd apps
-streamlit run bulk_prediction_app.py
-```
-
-## Ограничения и приватность
-
-- Запускайте API и Streamlit в изолированной локальной среде
-- Не загружайте рабочую переписку или идентификаторы сотрудников
-- Возможность удалить все результаты и модели
-
-## Автор
-
-Цыганцов Артём Сергеевич — [danlikendy](https://github.com/danlikendy)
-
-## Inference contract
-
-Use Python 3.10+ and Pydantic 2. Set `BURNOUTSCAN_MODEL` to a trusted, locally trained
-joblib artifact with binary labels 0 and 1. Loading pickle files can execute
-code. The API starts without weights and returns HTTP 503 until configured.
-Restart the server after changing weights. Invalid features return HTTP 422.
-Scores use a 0–1 scale. Bulk requests accept 1–1000 rows.
-These scores are for research only.
-
-Install pytest and httpx alongside the application dependencies and run
-`python -m pytest tests/test_api.py` from the repository root. Tests use a stub.
+[Related publication](https://esj.today/PDF/04FAVN325.pdf)
